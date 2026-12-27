@@ -3,9 +3,9 @@
 > **狀態：已實裝並已上線。** 已部署的那份是**我自己用的**（`https://index-translate-proxy.vercel.app`）——
 > 不是公共實例，也不對外發 key（定位見「刻意不做」）。線上探測 `probe-live` **22 ok / 0 fail / 1 skip**
 > （跳過的是 per-instance 併發閘，平台上不可測），`probe-sse-timing` 兩側真增量。
-> 2026-10-11 起這件事**由 GitHub Actions 每日排程重跑**，client 端**不是我的網路**（GitHub 托管 runner 的出口）：
+> 2026-10-11 起這件事**由 GitHub Actions 手動觸發重跑**，client 端**不是我的網路**（GitHub 托管 runner 的出口）：
 > `38107205187` 是 21/0/1；加上建置對應的檢查之後是 22/0/1，而且總結行會印出**跑的是哪個 commit**
-> （`38108762173`：`建置 255b30db7f21`，26.3s）。上游那一跳仍是從 Vercel 出口出去（就是生產路徑）。放行清單（規則 1）也已線上驗證
+> （`38108762173`：`建置 255b30db7f21`，26.3s）。2026-10-27 取消每日排程（GitHub runner 出口打上游偶發 412），現只保留 `workflow_dispatch` 手動跑。上游那一跳仍是從 Vercel 出口出去（就是生產路徑）。放行清單（規則 1）也已線上驗證
 > （含「`index-mt-9b` 經本代理真的能翻」與「`-syllable` 被擋」兩項）。
 
 ## Project Overview
@@ -141,9 +141,9 @@
     事實表。部署與線上入口都已在，所以 CI 現在可以排（見 TODO）。
     **CI 只有一條路（2026-10-11 定案）**：GitHub Actions 一份 `ci.yml`＋一份 `live-probe.yml`。自建 Forgejo
     不放 workflow、不加 runner，README 不加狀態徽章——所以往後不必再問「要不要補 Forgejo 的 CI」。
- `.github/workflows/live-probe.yml`（一天一次 07:17 UTC，需 repository secret
+ `.github/workflows/live-probe.yml`（只保留 `workflow_dispatch` 手動觸發，需 repository secret
     `ITP_PROBE_KEY` = 那份部署的 `ITP_KEY`；它打的是已部署入口，輸出同為**漂移警示**，不進事實表）。
-    已接通並跑綠（2026-10-11，`38107205187`）。**踩過的坑（留起來）**：首跑 15 個 401——Vercel 複製環境變數
+    2026-10-27 取消每日排程（GitHub runner 出口打上游偶發 412，每天跑的紅是噪音）。已接通並跑綠（2026-10-11，`38107205187`）。**踩過的坑（留起來）**：首跑 15 個 401——Vercel 複製環境變數
     時會把**變數名稱一起複製**，所以貼進去的 secret 帶著 `ITP_KEY=` 前綴。判別方法：401 的 body 是本代理自己的
     文案而 `GET /` 回 `x-proxy-auth: configured` → 兩邊是不同的 key，不是端點壞了。
 13. **部署是測試環的一環：**部署後必須用**真的線上入口**跑一次探測（`node scripts/probe-live.mjs <base>`；主入口現為
@@ -158,8 +158,8 @@
     值是**部署前**由 `scripts/deploy-ref-vercel.mjs` 寫進 Vercel 的 `GIT_COMMIT`（`npm run deploy:vercel` 會先跑它）——
     平台自己的 `VERCEL_GIT_COMMIT_SHA` 只有由 Git 觸發的部署才有值，本專案走 CLI 上傳，所以不能假裝那裡有東西；
     它只作為後備讀取順序裡的第二項。**沒有就不帶標頭**（不造假），`probe-live` 在沒有標記時把這一項記 **skip**
-    而不是 fail。標記加在 `worker.fetch` 的出口，因此 401／404／429 這些本地錯誤也有——排程探測紅的時候多半就是那些。
-    已上線（2026-10-11）：排程探測的總結行變成「22 ok / 0 fail / 1 skip（平台：vercel，**建置 255b30db7f21**）」。
+    而不是 fail。標記加在 `worker.fetch` 的出口，因此 401／404／429 這些本地錯誤也有——手動探測紅的時候多半就是那些。
+    已上線（2026-10-11，當時仍有排程）：探測的總結行變成「22 ok / 0 fail / 1 skip（平台：vercel，**建置 255b30db7f21**）」。
     順帶一個**可重現的實測**，支持「為什麼要自己設」：`vercel env pull --environment=production` 拉出來的
     `VERCEL_GIT_COMMIT_SHA` 是**空字串**（值只有兩個字元＝一對引號），而 `GIT_COMMIT` 是 42 字元 →
     CLI 上傳的部署確實拿不到那個值，不是推測。
@@ -172,10 +172,9 @@
     `probes/`、client 範例放 `examples/`（兩者都不參與 `npm test`、不被入口 import）——`/tmp` 裡的腳本
     撐不過一次會話，而 `design/` 的結論要能被別人重跑。
     **給 agent 用的東西放 `.agents/skills/<名字>/`**（Agent Skills 規格：pi 與其他 client 會從工作目錄往上找到
-    `.agents/skills/`，所以 clone 即被發現）。那個目錄的 `README.md`（中英兩份）是 **agent 用法的唯一入口**，
-    含一段可以直接貼給使用者 agent 的提示詞（兩份裡逐字相同——提示詞只該有一份）；**根目錄的 README 對這件事只跳轉、
-    不重複說明**。那對 README 由同一個 `scripts/readme-parity.mjs` 檢查（帶兩個路徑就能比任何成對的 README），
-    `npm run lint:readme` 已同時跑根目錄與技能目錄兩對。
+    `.agents/skills/`，所以 clone 即被發現）。那個目錄的 `README.md`（現只有一份，2026-10-13 刪除英文版）是 **agent 用法的唯一入口**，
+    含一段可以直接貼給使用者 agent 的提示詞（提示詞只該有一份）；**根目錄的 README 對這件事只跳轉、
+    不重複說明**。`npm run lint:readme` 只檢查根目錄那對 README；技能目錄是否補回英文版或改規則，待定（見 `TODO.md` T5）。
 15. **對外文件不提未公開的專案：**姐妹專案仍在開發、短時間不會公開 → `README.md`（還有未來網站／說明檔）
     **不出現其名稱與內網 URL**（`192.168.x.x` 那種連結對外一定是碎的）。`AGENTS.md`、`design/` 這些 contributor
     文件可以提，但首次提到要標「未公開」，而且**引用過的事實要在本 repo 留下自己的實測證據**，

@@ -38,8 +38,8 @@
 
 ### T2 `design/quotas-and-chunking.md`：配額與切塊的預算（不燒配額；可停在任一段）
 
-- **T2.1** 建檔，只把**已有**實測數字排成表：一個 2,400 字元的塊 ≈ 1,584 prompt ＋ 2,019 completion ≈ 3.6k tokens
-  → 60k tokens/min ≈ 16 塊/分鐘 per IP，而 Vercel 的出口 IP 是共用池（這個額度不是我們獨佔）。⏱30
+- ~~**T2.1** 建檔，只把**已有**實測數字排成表：一個 2,400 字元的塊 ≈ 1,584 prompt ＋ 2,019 completion ≈ 3.6k tokens
+  → 60k tokens/min ≈ 16 塊/分鐘 per IP，而 Vercel 的出口 IP 是共用池（這個額度不是我們獨佔）。~~ → **已做**：`design/quotas-and-chunking.md`（只用已有實測數字，算式標為上限估算）。
 - **T2.2** 免費層天花板一節：兩個平台都只用免費層、不升級（見「已定案」），所以預算兩側都要寫——
   上游的 60k TPM/IP，以及平台自己的額度上限。與 AGENTS「刻意不做」的付費那條互引。⏱20
 - **T2.3** `MAX_INFLIGHT`（預設 4）與上游 429／`retry-after` 的透傳策略寫成結論：讀現碼（`src/lib/limits.js`）
@@ -60,7 +60,7 @@
   `.github/workflows/live-probe.yml`，排程每日 07:17 UTC ＋ 可手動觸發。）放排程而不是放 push，三個理由：
   它花**真的上游配額**（上游按出口 IP 限流，Vercel 的出口 IP 是共用池）；漂移按天發生、不按 commit 發生；
   混進 push 的臨界路徑只會讓 CI 變成隨機紅。它的輸出是**漂移警示**，不進 `design/` 事實表（規則 12）。
-  （T3.4 與它的 secret 都已就緒：見已完成 2026-10-11。排程每日 07:17 UTC 自己跑，不用人盯。）
+  （T3.4 與它的 secret 都已就緒：見已完成 2026-10-11。2026-10-27 取消每日排程，只保留 `workflow_dispatch` 手動觸發：GitHub runner 出口打上游偶發 412，每天跑的紅是噪音。）
 - ~~**T3.5** 在 workflow 註解與 `design/` 標明 CI 出口邊界（只跑 `probe-live`、不跑 `probe-upstream`）。~~
   （**已做**：檔頭註解兩個 workflow 都有，結論在 AGENTS 規則 12；`design/` 依規則 14 不重複同一件事。）
   （T3.5／T3.6 已定案，見下方「已定案」：CI 只有一條路，不加徽章。）
@@ -80,13 +80,12 @@
   用完不留**」，而不是養一把長期 token。`VERCEL_TEAM_ID` 這把實際上不需要（個人帳號，API 不帶 teamId 就行）。
   `ITP_KEY` 若要與 GitHub 那把分開管理：Vercel 的 Settings → Environment Variables 改。
 - **CI 的 runner 注記**（不碰協定碼）⏱5：`actions/checkout@v4`／`actions/setup-node@v4` 會自報「Node 20 已棄用」
-  警告（不影響結果）；`ubuntu-latest` 將於 2026-10-19 轉 Ubuntu 26 → 哪天換 `@v5` 即可。
+  警告（不影響結果）；`ubuntu-latest` 轉 Ubuntu 26 的期限（2026-10-19）已過，`@v5` 已有版本 → 哪天換 `@v5` 即可。
 - **推鏡像** ⏱1：`git push github main`（CI 的載體，規則 12）。
-- **文件一致性：規則 14 講的「中英兩份」與實況相反** ⏱10（**要人定奪，agent 不要自己選**）：技能目錄
+- **文件一致性：技能目錄雙語政策待定** ⏱10（**要人定奪，agent 不要自己選**）：技能目錄
   `.agents/skills/index-translate/` 現在只有 `SKILL.md` 與 `README.md`（`README.en.md` 已於 2026-10-13 刪除，
   理由是那份的讀者是 agent，而規則 11 要雙語的從來是「給人讀的入口文件」；同一目錄的 `SKILL.md` 也一直只有一份）。
-  但規則 14 仍寫「那個目錄的 `README.md`（中英兩份）是唯一入口」，規則 11 的例外也只講 README 那對——兩者都與 repo
-  現況不符。**兩條路，選一條：**（甲）改規則 11／14，把界線寫成「雙語只用於根目錄那對 README，agent 面向的文件
+  規則 14 已同步為現況（單份）；**兩條路，選一條：**（甲）把界線正式寫進規則 11／14：「雙語只用於根目錄那對 README，agent 面向的文件
   一律只有一份」；（乙）把英文版補回來並讓 `lint:readme` 重新跑兩對。現況是 `lint:readme` 只跑根目錄那對，
   `scripts/readme-parity.mjs` 未改（帶兩個路徑仍能比任何成對），所以選（乙）不用改工具。
 - （T5.1 已做完並線上驗證：見已完成 2026-10-11。要重現標記就用 `npm run deploy:vercel`——它會先設 `GIT_COMMIT`。）
@@ -129,7 +128,7 @@
 
 ## 已完成（最多五項，新在上）
 
-- 2026-10-13：**技能與 agent 說明進 repo 的標準位置 `.agents/skills/index-translate/`**（Agent Skills 規格：pi 與其他 client 會從工作目錄往上找到 `.agents/skills/` → clone 即被發現）。那個目錄的 `README.md`＋`README.en.md` 是 agent 用法的**唯一入口**，含一段可以直接貼給使用者 agent 的提示詞（兩份裡逐字相同——提示詞只該有一份）；根目錄 README 對這件事只跳轉、不重複說明。`scripts/readme-parity.mjs` 帶兩個路徑就能比任何成對 README，`npm run lint:readme` 同時跑根目錄與技能目錄兩對（兩對皆綠）。順帶記一個自己造的錯：修 TODO 的腳本裡跑過 `git checkout -- README.md`，把**未 commit 的模型選擇文件**（`model_name`、速度表、那個 <details>）一起吞了——已按原樣重建。教訓：腳本裡的 `git checkout` 不只回滾你正在改的那個檔。
+- 2026-10-13：**技能與 agent 說明進 repo 的標準位置 `.agents/skills/index-translate/`**（Agent Skills 規格：pi 與其他 client 會從工作目錄往上找到 `.agents/skills/` → clone 即被發現）。那個目錄的 `README.md`＋`README.en.md` 是 agent 用法的**唯一入口**，含一段可以直接貼給使用者 agent 的提示詞（兩份裡逐字相同——提示詞只該有一份）；根目錄 README 對這件事只跳轉、不重複說明。`scripts/readme-parity.mjs` 帶兩個路徑就能比任何成對 README，`npm run lint:readme` 同時跑根目錄與技能目錄兩對（兩對皆綠）。（同日後續 `af7ea9e` 刪除 `.agents/skills/index-translate/README.en.md`，`lint:readme` 改為只跑根目錄那對；規則是否跟上仍待定，見 T5。）順帶記一個自己造的錯：修 TODO 的腳本裡跑過 `git checkout -- README.md`，把**未 commit 的模型選擇文件**（`model_name`、速度表、那個 <details>）一起吞了——已按原樣重建。教訓：腳本裡的 `git checkout` 不只回滾你正在改的那個檔。
 
 - 2026-10-13：**把代理接成 agent 的工具（`examples/mcp/`）＋ 通行碼的界線交給機器守** —— MCP client 的母本進
   repo（`server.mjs`、`mcp.json.example` 值留空、用法在該目錄的 README），證據與取捨在
