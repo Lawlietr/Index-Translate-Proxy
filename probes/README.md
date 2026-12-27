@@ -23,7 +23,7 @@ curl -s  "https://itp-egress-probe.vercel.app/api/stream-variants" # 同一請�
 **已做**：2026-10-11 兩個一次性專案（`itp-vercel-probe`、`itp-egress-probe`）已在 dashboard 刪除。
 
 Cloudflare 側的對應探測不在這裡（是 `wrangler dev` 的一次性 worker），當時因 token 缺 `Memberships:Read`
-無法用 API 刪，需在 dashboard 手動處理——**已做**（2026-10-11：`itp-ua-probe`、`itp-echo` 已清理）。
+無法用 API 刪，需在 dashboard 手動處理——**已做**（2026-12-27：`itp-ua-probe`、`itp-echo`、`index-translate-proxy`、`bil-translate-proxy` 皆驗證刪除）。
 CF 出口本身被風控擋（412），所以那個入口的定案見 `../design/egress-options.md` §4；不在這裡重復評估。
 
 ## `cf-egress/` —— 出口可達性探測（Cloudflare 側）

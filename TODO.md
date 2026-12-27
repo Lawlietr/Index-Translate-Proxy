@@ -110,7 +110,7 @@
   不做 CI 的複製品；兩份 README 也**不加狀態徽章**（本專案定位是自己用，徽章會讓人以為在比別人的部署）。
   `github` 鏡像仍是**必需載體**——CI 就跑在上面，所以 `git push github main` 照舊要推。原本的可選項 T3.5／T3.6
   因此結案，往後不再提。
-- **一次性探測資源已清理**（2026-10-11，dashboard 手動完成）：Vercel 的 `itp-vercel-probe`／`itp-egress-probe`、
+- **一次性探測資源已清理**（Vercel 的 `itp-vercel-probe`／`itp-egress-probe` 於 2026-10-11 dashboard 手動完成；CF 的 `itp-ua-probe`／`itp-echo` 實測到 2026-12-27 才刪）：
   CF 的 `itp-ua-probe`／`itp-echo`。探測碼在 `probes/`，證據在 `design/`；要重現照 `probes/README.md` 重新部署即可。
 
 ## 可選（**不是待做**，也已定案不啟用）：Cloudflare Worker 入口
@@ -123,7 +123,7 @@
 - `wrangler.toml` 明確寫 `workers_dev = true` / `preview_urls`（消除部署警告），把預設值寫進 `[vars]`。
 - **Deploy to Cloudflare 按鈕**（[`design/deploy-button.md`](design/deploy-button.md)）：鏡像已建、已 public、`main` 已開、
   `[[ratelimits]]` 已有預設值 → 剩下放按鈕與手動三行退路。
-- ~~清掉 CF 的一次性資源：`itp-ua-probe`、`itp-echo`~~（**已做**，2026-10-11）。
+- ~~清掉 CF 的一次性資源：`itp-ua-probe`、`itp-echo`~~（**已做**，2026-12-27 驗證刪除：`deployments list` 無此 worker、curl 404）。
 - 真的啟用了才照規則 13 跑一次 `probe-live`／`probe-sse-timing`，並記錄出口狀態（412 本身也是要記錄的結果）。
 
 ## 已完成（最多五項，新在上）
@@ -150,7 +150,7 @@
   同批把 README 的 tagline **取消置中**（只置中標題與語言按鈕——三行置中讀起來很吃力，使用者回饋）。
 
 
-- 2026-10-11：**定位定案＋ CI 起跑（T3.1→T3.3）** —— 一次性探測專案（Vercel 兩個、CF 兩個）已全部清理，`probes/README.md` 與
+- 2026-10-11：**定位定案＋ CI 起跑（T3.1→T3.3）** —— 一次性探測專案（Vercel 兩個）已全部清理（CF 兩個到 2026-12-27 才刪），`probes/README.md` 與
   `design/egress-options.md` 同步為「已刪除、可重新部署」；**CI 改到 GitHub Actions**（AGENTS 規則 12 反轉，
   `github` 鏡像是必需載體，並規定 CI 只跑 `probe-live`、不跑 `probe-upstream`）；「不花錢」「不再追換出口」
   寫入 AGENTS 規則 7／刻意不做／egress §4；待做拆成可分段交付的子任務（T1~T5）；同日 key 輪換結帳（見「已定案」）。

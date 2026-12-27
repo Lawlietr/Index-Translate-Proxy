@@ -84,6 +84,5 @@ WARP egress、再換一個 serverless 平台）就是把薄代理變成**出口�
 
 保留不刪：本檔的比較與證據（同一個 host 有兩條路、CF 出口 412、Vercel 出口 200）、`src/worker.js`（CF 入口，
 不部署）。只有使用者**主動**決定動出口時才回來看這檔，而且要先探測證明能打到上游才談部署。
-一次性探測專案已全部清理（Vercel 的 `itp-vercel-probe`／`itp-egress-probe`，CF 的 `itp-ua-probe`／`itp-echo`；
-2026-10-11 在 dashboard 手動完成）——探測碼在 `probes/`，需要時重新部署即可。
+一次性探測專案已全部清理（Vercel 的 `itp-vercel-probe`／`itp-egress-probe` 於 2026-10-11 在 dashboard 手動完成；CF 的 `itp-ua-probe`／`itp-echo`、`index-translate-proxy`、`bil-translate-proxy` 於 2026-12-27 驗證刪除）——探測碼在 `probes/`，需要時重新部署即可。
 2026-12-27 用 `probes/cf-egress/` 重新部署臨時 probe：`models` 與 `chat` 皆 412（`server: cloudflare`、有 `cf-ray`）→ CF 出口仍被擋。測完已刪除（`deployments list` 回「This Worker does not exist」、curl 404）。

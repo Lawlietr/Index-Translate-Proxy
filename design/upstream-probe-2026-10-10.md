@@ -140,7 +140,7 @@ UA 相關結論先做 self-check：用 httpbin 回憶標頭，證明 `node:https
 
 `wrangler deploy` 上線後跑 `scripts/probe-live.mjs`：本地 miniflare 19/19，**線上只有 9/19**，
 所有碰到上游的檢查都是 412。這不是腳本問題，是**路徑問題**。用一個一次性探測 worker
-（`itp-ua-probe`，已刪）直接對上游發請求：
+（`itp-ua-probe`，2026-12-27 已刪）直接對上游發請求：
 
 | 從 Worker 出口發的請求 | 結果 |
 |---|---|
