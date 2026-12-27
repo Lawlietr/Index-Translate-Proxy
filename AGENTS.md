@@ -52,7 +52,7 @@
 | 可達性 | `index-translate.bilibili.com` CNAME → `bilicdn1.com`（海外節點 `103.151.151.x`，`x-cache-webcdn: BYPASS`）→ 不是只在中國大陸可達〔2026-10-08〕 |
 | **出口可達性（致命）** | **從 Worker 出口打上游，全部 412**：任意路徑／方法／UA（含瀏覽器 UA、不設 UA）、走 `http://` 也一樣，`www.bilibili.com/` 同樣 412，而 `api.ipify.org` 正常 200（出口 `2a06:98c0:…`，AS13335）。`cf.resolveOverride` 與 `cloudflare:sockets` 直連 bilicdn IP 都不能繞過（前者仍 412、後者零位元組回應）。上游無 AAAA → 不是 IPv6 問題〔2026-10-10，§8〕 |
 | **兩條路的成因與可用出口** | 412 的 body 是 **bilibili 自己的風控模板**（「触发…安全风控策略」／`{"code":-412,"message":"request was banned"}`），不是 CF 錯誤頁。成因：同一 host **依 client 解析到不同 CDN 前端** —— 從 Worker 落到 **CF 代理**（`server: cloudflare`）→ 風控 412；從**本機**或 **Vercel 出口**（AWS `54.172.44.226`／`iad1`）落到 bilibili 自家 `blzone*` webcdn（`server: uvicorn`、**無 `cf-ray`**）→ **200 ×6**（含 `GET /v1/models` 與真增量 SSE）。→ **已驗證可用的非 CF 出口：Vercel**（到上游 RTT 暖 228–235ms，比本機慢 5–6 倍）〔2026-10-10，§9–§10〕 |
-| **為什麼 412（第五輪定案）** | 擋人的**不是 CF 的錯誤頁，是 bilibili 自己的風控**（`由于触发哔哩哔哩安全风控策略，该次访问请求被拒绝`〔上游原文〕、`{"code":-412,"message":"request was banned"}`）。**同一個 host 有兩條路**：本機直連 = `103.151.151.x`（bilicdn）、`server: uvicorn`、`x-cache-webcdn: BYPASS`、**無 `cf-ray`** → **200**；從 Worker 出口 = 落進 bilibili 的 **CF 代理邊緣**（`server: cloudflare`）→ 被它的 origin 風控擋。重點是**目的地走哪條路**，不是 UA、也不只是來源 IP → **WARP egress 只換來源不換目的地**，未測、不保證有效。可行度高的是 **Tunnel origin（自架 connector）**：Worker 打自己 zone 的 Tunnel 入口（CF 內部，不會被擋），由本地機器打上游。自己帳號裡 2026-10-06 的舊 worker `bil-translate-proxy`（同目的地、瀏覽器 UA）現在也是 412 → 與本專案代碼無關〔§8–§9〕 |
+| **為什麼 412（第五輪定案）** | 擋人的**不是 CF 的錯誤頁，是 bilibili 自己的風控**（`由于触发哔哩哔哩安全风控策略，该次访问请求被拒绝`〔上游原文〕、`{"code":-412,"message":"request was banned"}`）。**同一個 host 有兩條路**：本機直連 = `103.151.151.x`（bilicdn）、`server: uvicorn`、`x-cache-webcdn: BYPASS`、**無 `cf-ray`** → **200**；從 Worker 出口 = 落進 bilibili 的 **CF 代理邊緣**（`server: cloudflare`）→ 被它的 origin 風控擋。重點是**目的地走哪條路**，不是 UA、也不只是來源 IP → **WARP egress 只換來源不換目的地**，未測、不保證有效。可行度高的是 **Tunnel origin（自架 connector）**：Worker 打自己 zone 的 Tunnel 入口（CF 內部，不會被擋），由本地機器打上游。自己帳號裡 2026-10-06 的舊 worker `bil-translate-proxy`（同目的地、瀏覽器 UA）曾也是 412，2026-12-27 已刪 → 與本專案代碼無關〔§8–§9〕 |
 | 配額 | **有**：`60,000 tokens/min` **per IP**，超出回 **429** + `retry-after: 1`，body 為 `{"error":{"type":"rate_limit_error","code":429,"retry_after":1,…}}`（此形狀為早間實測；同日第二輪堆到 20k tokens/90s 與 36k tokens 併發都**未再觸發 429**，也無配額查詢端點）。**併發不增加吞吐**：10 個併發請求全部成功但總時間 21.9s → 47.8s（≈5 倍），上游近乎串行 → 本地並發上限是必要的（規則 7）。免費、不需金鑰、無 SLA；bilibili 會撤回模型名稱（`index-homura-*` 先例）〔2026-10-10〕 |
 
 模型可用性的三層證據（declared / 被網關接受但未宣告 / 已撤回）原本在**未公開的姐妹專案**
@@ -138,7 +138,7 @@
     `git push github main` 要跟著推，不是可選。**（本條 2026-10-11 反轉：原寫「放 `.forgejo/workflows/`」。）
     **CI 的出口不是生產出口**：CI 只跑 `probe-live`（打已部署的入口），**不跑** `probe-upstream`（直接打上游）——
     同一 host 依 client 解析到不同的 CDN 前端（見上表「為什麼 412」那列），從 CI 出口拿到的結果不進 `design/` 的
-    事實表。部署與線上入口都已在，所以 CI 現在可以排（見 TODO）。
+    事實表。部署與線上入口都已在，所以 CI 現在可以手動跑（見 TODO）。
     **CI 只有一條路（2026-10-11 定案）**：GitHub Actions 一份 `ci.yml`＋一份 `live-probe.yml`。自建 Forgejo
     不放 workflow、不加 runner，README 不加狀態徽章——所以往後不必再問「要不要補 Forgejo 的 CI」。
  `.github/workflows/live-probe.yml`（只保留 `workflow_dispatch` 手動觸發，需 repository secret
