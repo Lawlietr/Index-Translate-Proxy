@@ -36,4 +36,4 @@ npx wrangler deploy   # 臨時部署，測完刪除
 curl -s https://itp-cf-egress-probe.yanzilme.workers.dev/models
 ```
 
-2026-12-27 實測：`models` 與 `chat` 皆 **412**，`server: cloudflare`、有 `cf-ray`（HKG）→ **CF 出口仍被官方風控擋**，與 2026-10-10 結論相同。`wrangler delete` 因 token 缺 `Memberships:Read` 等權限失敗，刪除需 dashboard 手動處理（與 2026-10-11 相同）。
+2026-12-27 實測：`models` 與 `chat` 皆 **412**，`server: cloudflare`、有 `cf-ray`（HKG）→ **CF 出口仍被官方風控擋**，與 2026-10-10 結論相同。測完 `wrangler delete`（雖有權限警告），已驗證刪除：`deployments list` 回「This Worker does not exist」、curl 回 404（error 1042）——dashboard 找不到是正常的。
